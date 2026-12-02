@@ -7,7 +7,9 @@ dist/
 output/
 *.bin
 *.vmdk
-qnxwatch
-qnxwatch-aarch64le
-qnxwatch-x86_64
+demo/qnxwatch/qnxwatch
+demo/qnxwatch/qnxwatch-aarch64le
+demo/qnxwatch/qnxwatch-x86_64
+demo/qnxwatch/image/
 .venv/
+!docs/evidence/qnxwatch-aarch64-ifs-2026-12-02-fixed.bin

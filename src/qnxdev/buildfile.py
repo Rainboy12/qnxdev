@@ -145,7 +145,13 @@ def _check_value(name: str, value: str, lineno: int,
                 "warning", lineno,
                 f"virtual cpu '{cpu}' is not a known QNX 8.0 cpu "
                 f"({sorted(KNOWN_CPUS)})"))
-        report.bootfile = value
+        if len(parts) < 2 or not parts[1].strip():
+            report.errors.append(Issue(
+                "error", lineno,
+                "[virtual=<cpu>] must name the bootfile, e.g. "
+                "[virtual=aarch64le,raw] — mkifs reads the text after '=' "
+                "as the bootfile name and looks for '<cpu>.boot' otherwise"))
+        report.bootfile = cpu
     elif name == "type":
         if value not in KNOWN_TYPES:
             report.warnings.append(Issue(
@@ -261,7 +267,8 @@ def check_buildfile(path: str) -> BuildfileReport:
             tokens = rest.split()
             if any(t.startswith("startup-") for t in tokens):
                 seen_startup = True
-            if "procnto" in tokens:
+            if any(t == "procnto" or t.startswith("procnto-")
+                   for t in tokens):
                 seen_procnto = True
             continue
         if in_script:

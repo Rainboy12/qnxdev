@@ -1,0 +1,20 @@
+------> nto_time_init <-------
+cc:           13406389
+tick freq:    1000Hz
+syspage::hypinfo::flags=0x00000000
+interrupt_attach success (intr_id: 1)
+clock_ist (muon thread ffffff8082e99c80) started on CPU0
+CPU 0 did the common initialization
+cycles at boot:        13361826
+cycles per second:     62500000
+round-robin timeslice: 234375 cycles
+clock_ist CPU0 time subsystem is UP.
+interrupt_attach success (intr_id: 2)
+clock_ist (muon thread ffffff8082e9bc80) started on CPU1
+clock_ist CPU1 released
+clock_ist CPU1 time subsystem is UP.
+qnxwatch: QNX 8.0 system monitor starting
+[qnxwatch] sys=QNX 8.0.0 QEMU_virt uptime=0s cpus=2 mem=1029864/1048576 KiB procs=3
+
+Process 3 (qnxwatch) exited status=0.
+# 

@@ -21,9 +21,9 @@ def _write(tmp_path, text, name="test.bld"):
 
 VALID = """\
 # qnxwatch buildfile - QNX SDP 8.0, aarch64le
-[virtual=aarch64le] .bootstrap = {
+[virtual=aarch64le,raw] .bootstrap = {
     startup-qemu-virt
-    PATH=/proc/boot procnto -vv
+    PATH=/proc/boot LDQNX=/proc/boot/ldqnx-64.so.2 procnto-smp-instr -vv
 }
 
 [+script] .script = {
@@ -60,18 +60,28 @@ def test_scaffold_buildfile_passes(tmp_path):
 
 
 def test_missing_virtual_is_error(tmp_path):
-    bad = VALID.replace("[virtual=aarch64le] ", "")
+    bad = VALID.replace("[virtual=aarch64le,raw] ", "")
     report = check_buildfile(_write(tmp_path, bad))
     assert not report.ok
     assert any("virtual" in e.message for e in report.errors)
 
 
 def test_missing_procnto_is_error(tmp_path):
-    bad = VALID.replace("PATH=/proc/boot procnto -vv",
+    bad = VALID.replace("PATH=/proc/boot LDQNX=/proc/boot/ldqnx-64.so.2 "
+                        "procnto-smp-instr -vv",
                         "PATH=/proc/boot procnto2 -vv")
     report = check_buildfile(_write(tmp_path, bad))
     assert not report.ok
     assert any("procnto" in e.message for e in report.errors)
+
+
+def test_bare_virtual_without_bootfile_is_error(tmp_path):
+    # mkifs reads the text after '=' as the bootfile name, so
+    # [virtual=aarch64le] makes it look for 'aarch64le.boot'.
+    bad = VALID.replace("[virtual=aarch64le,raw]", "[virtual=aarch64le]")
+    report = check_buildfile(_write(tmp_path, bad))
+    assert not report.ok
+    assert any("bootfile" in e.message for e in report.errors)
 
 
 def test_missing_startup_is_error(tmp_path):

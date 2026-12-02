@@ -27,6 +27,36 @@
 #include <ctype.h>
 #include <sys/utsname.h>
 
+#ifdef __QNX__
+/* QNX 8.0: sysconf(_SC_PHYS_PAGES) and _SC_AVPHYS_PAGES return -1
+ * (not implemented in QNX libc), and /proc/meminfo does not exist.
+ * procnto publishes the same numbers in /proc/vm/stats as hex page
+ * counts, e.g.:
+ *   page_count=0x3ff7f (1023.496MB)
+ *   pages_free=0x3381b (824.105MB)
+ * Verified against `pidin info` on the live QSTI guest. */
+static int qnx_vm_pages(long *total_pages, long *free_pages)
+{
+    FILE *f = fopen("/proc/vm/stats", "r");
+    char line[256];
+    long total = -1, free = -1;
+    if (f == NULL)
+        return -1;
+    while (fgets(line, sizeof line, f) != NULL) {
+        if (strncmp(line, "page_count=", 11) == 0)
+            total = strtol(line + 11, NULL, 0);
+        else if (strncmp(line, "pages_free=", 11) == 0)
+            free = strtol(line + 11, NULL, 0);
+    }
+    fclose(f);
+    if (total < 0 || free < 0)
+        return -1;
+    *total_pages = total;
+    *free_pages = free;
+    return 0;
+}
+#endif
+
 static long count_processes(void)
 {
     /* /proc lists one numeric directory per process on both QNX
@@ -46,9 +76,16 @@ static long count_processes(void)
 
 static long mem_free_kb(void)
 {
-    /* Preferred: sysconf _SC_AVPHYS_PAGES (POSIX, present on QNX). */
-    long pages = sysconf(_SC_AVPHYS_PAGES);
     long pagesz = sysconf(_SC_PAGESIZE);
+#ifdef __QNX__
+    /* Preferred on QNX: /proc/vm/stats (sysconf page counts
+     * return -1 on QNX). */
+    long total_pages, free_pages;
+    if (qnx_vm_pages(&total_pages, &free_pages) == 0 && pagesz > 0)
+        return (free_pages * pagesz) / 1024;
+#endif
+    /* Preferred on Linux/host: sysconf _SC_AVPHYS_PAGES. */
+    long pages = sysconf(_SC_AVPHYS_PAGES);
     if (pages > 0 && pagesz > 0)
         return (pages * pagesz) / 1024;
     /* Fallback: Linux /proc/meminfo (absent on QNX, harmless to try). */
@@ -93,10 +130,20 @@ int main(int argc, char **argv)
         return 1;
     }
     long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
-    long phys_pages = sysconf(_SC_PHYS_PAGES);
     long pagesz = sysconf(_SC_PAGESIZE);
-    long mem_total_kb = (phys_pages > 0 && pagesz > 0)
-        ? (phys_pages * pagesz) / 1024 : -1;
+    long mem_total_kb = -1;
+#ifdef __QNX__
+    /* Preferred on QNX: /proc/vm/stats (sysconf page counts
+     * return -1 on QNX). */
+    long total_pages, free_pages;
+    if (qnx_vm_pages(&total_pages, &free_pages) == 0 && pagesz > 0)
+        mem_total_kb = (total_pages * pagesz) / 1024;
+#endif
+    if (mem_total_kb < 0) {
+        long phys_pages = sysconf(_SC_PHYS_PAGES);
+        if (phys_pages > 0 && pagesz > 0)
+            mem_total_kb = (phys_pages * pagesz) / 1024;
+    }
 
     int sample = 0;
     for (;;) {

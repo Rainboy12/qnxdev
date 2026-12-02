@@ -1,0 +1,52 @@
+[search=/home/hatch/qnx800/target/qnx/aarch64le:/home/hatch/qnx800/target/qnx/aarch64le/boot/sys:/home/hatch/qnx800/target/qnx:/home/hatch/qnx800/target/qnx/aarch64le/lib:/home/hatch/qnx800/target/qnx/aarch64le/bin:/home/hatch/qnx800/target/qnx/aarch64le/sbin:.]
+
+# qnxwatch buildfile - QNX SDP 8.0, target aarch64le (QEMU virt machine).
+#
+# Build (after sourcing the SDP environment):
+#   source ~/qnx800/qnxsdp-env.sh
+#   make image
+# (do NOT run mkifs directly: it embeds the file named `qnxwatch`, so
+# the host Linux binary must not be in place - `make image` stages the
+# aarch64le binary and restores the host one afterwards.)
+#
+# Then boot it with qnxdev (see run-qemu-aarch64le.sh), or use the
+# recommended first-boot path instead: the prebuilt Quick Start Target
+# Image (QSTI) via `mkqnximage --run`, and copy qnxwatch onto the
+# running target with scp.
+#
+# Validate this file any time with:  qnxdev buildfile check qnxwatch.bld
+#
+# References: QNX mkifs Utilities Reference and "Making an OS Image"
+# (https://www.qnx.com/developers/docs/6.3.2/neutrino/utilities/m/mkifs.html).
+# startup-qemu-virt comes from package com.qnx.qnx800.target.qemuvirt.
+
+[image=0x40080000]
+
+[virtual=aarch64le,raw] .bootstrap = {
+    startup-qemu-virt
+    PATH=/proc/boot LDQNX=/proc/boot/ldqnx-64.so.2 procnto-smp-instr -vv
+}
+
+[+script] .script = {
+    procmgr_symlink ../../proc/boot/libc.so.2 /usr/lib/ldqnx.so.2
+    display_msg "qnxwatch: QNX 8.0 system monitor starting"
+    devc-serpl011 -e -F 0x9000000,33
+    waitfor /dev/ser1
+    reopen /dev/ser1
+    qnxwatch --once
+    [+session] PATH=/proc/boot esh
+}
+
+[type=link] /tmp=/dev/shmem
+[type=link] /usr/lib/ldqnx.so.2=/proc/boot/libc.so
+
+libc.so
+lib/libc.so.6
+lib/libgcc_s.so.1
+lib/libsecpol.so.1
+usr/lib/ldqnx-64.so.2
+[data=copy]
+qnxwatch
+esh
+devc-serpl011
+waitfor
